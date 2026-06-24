@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Supabase Realtime + Stripe test
 
-## Getting Started
+Next.js example with a live `orders` table powered by Supabase Realtime and a server-only Stripe Checkout Session route.
 
-First, run the development server:
+## Local setup
+
+Create `.env.local` with these keys:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+STRIPE_SECRET_KEY=
+```
+
+Run Supabase locally and apply the migration:
+
+```bash
+supabase start
+supabase db reset
+```
+
+Start Next.js:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`. Inserts, updates and deletes on `public.orders` are reflected in the UI through the Realtime channel.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Files
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `lib/supabase/client.js` creates the browser Supabase client with `NEXT_PUBLIC_*` variables.
+- `lib/supabase/admin.js` creates the server admin client with `SUPABASE_SERVICE_ROLE_KEY`.
+- `components/orders-realtime.jsx` loads the initial rows and subscribes to `INSERT`, `UPDATE` and `DELETE` changes.
+- `app/api/stripe/checkout/route.js` creates a Stripe Checkout Session using `STRIPE_SECRET_KEY` only on the server.
+- `supabase/migrations/20260624234000_create_orders_realtime.sql` creates `orders` and adds it to `supabase_realtime`.
 
-## Learn More
+## Vercel
 
-To learn more about Next.js, take a look at the following resources:
+Add these variables in Project Settings -> Environment Variables:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+NEXT_PUBLIC_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+SUPABASE_SERVICE_ROLE_KEY
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+STRIPE_SECRET_KEY
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Only the `NEXT_PUBLIC_*` values are bundled for the browser. The service role and Stripe secret keys stay in server code and Vercel server runtime.
 
-## Deploy on Vercel
+## Troubleshooting
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+If local Stripe calls fail with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, Node cannot verify the TLS certificate chain on your machine. On Windows, try starting the dev server with system certificates enabled:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```powershell
+$env:NODE_OPTIONS="--use-system-ca"
+npm.cmd run dev
+```
